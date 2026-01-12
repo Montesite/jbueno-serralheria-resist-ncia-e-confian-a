@@ -14,7 +14,7 @@ import {
   DialogContent,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { Play, Pause, X } from "lucide-react";
+import { Play, Pause, X, ChevronLeft, ChevronRight } from "lucide-react";
 import Autoplay from "embla-carousel-autoplay";
 import { motion } from "framer-motion";
 
@@ -58,6 +58,7 @@ const mediaItems = [
 const Gallery = () => {
   const [api, setApi] = useState<CarouselApi>();
   const [selectedMedia, setSelectedMedia] = useState<typeof mediaItems[0] | null>(null);
+  const [selectedIndex, setSelectedIndex] = useState(0);
   const [isPlaying, setIsPlaying] = useState<{ [key: number]: boolean }>({});
   const videoRefs = useRef<{ [key: number]: HTMLVideoElement | null }>({});
   const modalVideoRef = useRef<HTMLVideoElement | null>(null);
@@ -156,7 +157,13 @@ const Gallery = () => {
   };
 
   const openModal = (media: typeof mediaItems[0]) => {
+    const index = mediaItems.findIndex(item => item.id === media.id);
     setSelectedMedia(media);
+    setSelectedIndex(index);
+    // Pausa o vídeo anterior do modal se existir
+    if (modalVideoRef.current) {
+      modalVideoRef.current.pause();
+    }
   };
 
   const closeModal = () => {
@@ -165,6 +172,42 @@ const Gallery = () => {
       modalVideoRef.current.pause();
     }
   };
+
+  const goToPrevious = () => {
+    if (modalVideoRef.current) {
+      modalVideoRef.current.pause();
+    }
+    const newIndex = selectedIndex === 0 ? mediaItems.length - 1 : selectedIndex - 1;
+    setSelectedIndex(newIndex);
+    setSelectedMedia(mediaItems[newIndex]);
+  };
+
+  const goToNext = () => {
+    if (modalVideoRef.current) {
+      modalVideoRef.current.pause();
+    }
+    const newIndex = selectedIndex === mediaItems.length - 1 ? 0 : selectedIndex + 1;
+    setSelectedIndex(newIndex);
+    setSelectedMedia(mediaItems[newIndex]);
+  };
+
+  // Navegação por teclado no modal
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (!selectedMedia) return;
+      
+      if (e.key === 'ArrowLeft') {
+        goToPrevious();
+      } else if (e.key === 'ArrowRight') {
+        goToNext();
+      } else if (e.key === 'Escape') {
+        closeModal();
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [selectedMedia, selectedIndex]);
 
   return (
     <section id="galeria" className="py-12 sm:py-16 md:py-20 bg-secondary">
@@ -297,6 +340,8 @@ const Gallery = () => {
           <DialogTitle className="sr-only">
             {selectedMedia?.alt || "Visualização de mídia"}
           </DialogTitle>
+          
+          {/* Botão Fechar */}
           <button
             onClick={closeModal}
             className="absolute top-2 right-2 z-50 bg-primary text-primary-foreground p-1.5 sm:p-2 rounded-full hover:bg-primary/90 transition-colors"
@@ -304,12 +349,30 @@ const Gallery = () => {
           >
             <X className="w-4 h-4 sm:w-5 sm:h-5" />
           </button>
+
+          {/* Botão Anterior */}
+          <button
+            onClick={goToPrevious}
+            className="absolute left-2 sm:left-4 top-1/2 -translate-y-1/2 z-50 bg-primary/90 text-primary-foreground p-2 sm:p-3 rounded-full hover:bg-primary transition-colors"
+            aria-label="Anterior"
+          >
+            <ChevronLeft className="w-5 h-5 sm:w-6 sm:h-6" />
+          </button>
+
+          {/* Botão Próximo */}
+          <button
+            onClick={goToNext}
+            className="absolute right-2 sm:right-4 top-1/2 -translate-y-1/2 z-50 bg-primary/90 text-primary-foreground p-2 sm:p-3 rounded-full hover:bg-primary transition-colors"
+            aria-label="Próximo"
+          >
+            <ChevronRight className="w-5 h-5 sm:w-6 sm:h-6" />
+          </button>
           
           {selectedMedia && (
-            <div className="relative w-full h-full flex items-center justify-center p-2 sm:p-4">
-              {/* Número do item */}
+            <div className="relative w-full h-full flex items-center justify-center p-2 sm:p-4 px-12 sm:px-16">
+              {/* Número do item e contador */}
               <span className="absolute top-2 left-2 sm:top-4 sm:left-4 z-10 bg-primary text-primary-foreground text-xs sm:text-sm font-bold px-2 sm:px-3 py-0.5 sm:py-1 rounded">
-                #{selectedMedia.id}
+                #{selectedMedia.id} • {selectedIndex + 1}/{mediaItems.length}
               </span>
 
               {selectedMedia.type === "image" ? (
@@ -319,9 +382,10 @@ const Gallery = () => {
                   className="max-w-full max-h-[70vh] sm:max-h-[80vh] object-contain rounded-lg"
                 />
               ) : (
-                <div className="relative w-full max-h-[70vh] sm:max-h-[80vh]">
+                <div className="relative w-full max-h-[70vh] sm:max-h-[80vh] flex items-center justify-center">
                   <video
                     ref={modalVideoRef}
+                    key={selectedMedia.src}
                     src={selectedMedia.src}
                     className="w-full max-h-[70vh] sm:max-h-[80vh] object-contain rounded-lg"
                     controls
@@ -329,17 +393,10 @@ const Gallery = () => {
                     muted
                     playsInline
                   />
-                  <button
-                    onClick={toggleModalVideoPlay}
-                    className="absolute bottom-2 right-2 sm:bottom-4 sm:right-4 z-10 bg-primary/90 hover:bg-primary text-primary-foreground p-2 sm:p-3 rounded-full transition-colors"
-                    aria-label="Play/Pause"
-                  >
-                    <Play className="w-4 h-4 sm:w-6 sm:h-6" />
-                  </button>
                 </div>
               )}
 
-              <p className="absolute bottom-2 left-2 sm:bottom-4 sm:left-4 text-xs sm:text-sm text-muted-foreground bg-background/80 px-2 sm:px-3 py-0.5 sm:py-1 rounded max-w-[60%] truncate">
+              <p className="absolute bottom-2 left-1/2 -translate-x-1/2 sm:left-auto sm:translate-x-0 sm:bottom-4 sm:left-4 text-xs sm:text-sm text-muted-foreground bg-background/80 px-2 sm:px-3 py-0.5 sm:py-1 rounded max-w-[80%] sm:max-w-[60%] truncate text-center">
                 {selectedMedia.alt}
               </p>
             </div>
