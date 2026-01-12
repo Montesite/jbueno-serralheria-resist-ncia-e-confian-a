@@ -71,10 +71,14 @@ const Gallery = () => {
     })
   );
 
-  // Controle de vídeos no carrossel
-  const handleVideoEnd = useCallback(() => {
+  // Controle de vídeos no carrossel - quando o vídeo termina, avança para o próximo
+  const handleVideoEnd = useCallback((videoId: number) => {
+    setIsPlaying((prev) => ({ ...prev, [videoId]: false }));
     if (api) {
-      api.scrollNext();
+      // Pequeno delay para garantir transição suave
+      setTimeout(() => {
+        api.scrollNext();
+      }, 300);
     }
   }, [api]);
 
@@ -85,23 +89,31 @@ const Gallery = () => {
     setCurrentIndex(currentSlide);
     const currentItem = mediaItems[currentSlide];
 
-    // Pausa todos os vídeos
-    Object.values(videoRefs.current).forEach((video) => {
+    // Pausa todos os vídeos e reseta
+    Object.entries(videoRefs.current).forEach(([id, video]) => {
       if (video) {
         video.pause();
         video.currentTime = 0;
+        setIsPlaying((prev) => ({ ...prev, [Number(id)]: false }));
       }
     });
 
-    // Se o slide atual for um vídeo, inicia e pausa o autoplay
+    // Se o slide atual for um vídeo, para o autoplay e inicia o vídeo
     if (currentItem?.type === "video") {
+      // Para o autoplay completamente enquanto o vídeo roda
+      autoplayPlugin.current.stop();
+      
       const video = videoRefs.current[currentItem.id];
       if (video) {
-        autoplayPlugin.current.stop();
-        video.play().catch(() => {});
-        setIsPlaying((prev) => ({ ...prev, [currentItem.id]: true }));
+        // Inicia o vídeo após um pequeno delay para garantir que está visível
+        setTimeout(() => {
+          video.play().then(() => {
+            setIsPlaying((prev) => ({ ...prev, [currentItem.id]: true }));
+          }).catch(() => {});
+        }, 100);
       }
     } else {
+      // Para imagens, reativa o autoplay
       autoplayPlugin.current.play();
     }
   }, [api]);
@@ -222,7 +234,7 @@ const Gallery = () => {
                             muted
                             playsInline
                             loop={false}
-                            onEnded={handleVideoEnd}
+                            onEnded={() => handleVideoEnd(item.id)}
                           />
                           {/* Botão Play/Pause */}
                           <button
